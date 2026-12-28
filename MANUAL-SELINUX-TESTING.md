@@ -130,3 +130,14 @@ EOF
  4. Ensure Nginx is started, e.g.: `sudo service nginx start`
  5. Access the test app: `curl http://rack.test`. Check that it prints `ok`.
  6. Run `ps auxwZ | grep RubyApp | grep -v grep`. Check that all RubyApp processes have the `unconfined_t` domain.
+
+## Test 6: Passenger Standalone as a systemd service
+
+Services that systemd starts from a program in /usr/bin run in the `unconfined_service_t` domain. Passenger must also work from there, not only from web servers.
+
+ 1. Ensure the `passenger` RPM is installed.
+ 2. Start Passenger Standalone in a transient systemd service: `sudo systemd-run --unit=passenger-test -p WorkingDirectory=/app /usr/bin/passenger start --engine=builtin --port 3000 --pid-file /var/run/passenger-test.pid --log-file /var/log/passenger-test.log`
+ 3. Access the test app: `curl http://127.0.0.1:3000`. Check that it prints `ok`.
+ 4. Run `ps auxwZ | grep 'Passenger core' | grep -v grep`. Check that it has the `unconfined_t` domain.
+ 5. Run `sudo ausearch -m AVC -ts recent`. Check that there are no denials that mention `passenger_exec_t`.
+ 6. Stop the service: `sudo systemctl stop passenger-test`

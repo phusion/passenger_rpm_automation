@@ -1,7 +1,7 @@
-policy_module(passenger, 104.0)
+policy_module(passenger, 105.0)
 
 require {
-	type httpd_t, unconfined_t;
+	type httpd_t, unconfined_t, unconfined_service_t;
 	role unconfined_r, system_r;
 	attribute can_change_process_role, process_user_target, tmpfile;
 };
@@ -23,20 +23,30 @@ require {
 # Via passenger_exec_t, PassengerAgent transitions to
 #   unconfined_u:unconfined_r:unconfined_t:s0 (RHEL 6)
 #   system_u:unconfined_r:unconfined_t:s0     (RHEL 7)
+#
+# Passenger Standalone started by a systemd service runs in the
+# `unconfined_service_t` domain, and gets the same transition to
+# `unconfined_t`.
 
 type passenger_exec_t;
 
-# Allow role transition through passenger_exec_t
+# Allow role transition through passenger_exec_t.
+# A role_transition applies to every system_r domain that executes
+# passenger_exec_t, not just the ones below. Each such domain needs a type
+# transition too; otherwise it keeps its own type under unconfined_r, and
+# the kernel denies that as an entrypoint violation (GH-2695).
 role_transition system_r passenger_exec_t unconfined_r;
 allow system_r unconfined_r;
 
 # Conform to system constraint
 typeattribute httpd_t can_change_process_role;
+typeattribute unconfined_service_t can_change_process_role;
 typeattribute unconfined_t process_user_target;
 
 # Allow type transition through passenger_exec_t
 domain_entry_file(unconfined_t, passenger_exec_t)
 domtrans_pattern(httpd_t, passenger_exec_t, unconfined_t)
+domtrans_pattern(unconfined_service_t, passenger_exec_t, unconfined_t)
 
 allow unconfined_t passenger_instance_httpd_socket_t:tcp_socket getattr;
 allow unconfined_t passenger_instance_httpd_socket_t:unix_stream_socket getattr;
